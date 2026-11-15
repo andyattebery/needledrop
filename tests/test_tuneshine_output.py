@@ -12,6 +12,9 @@ def tuneshine(mock_session):
     return TuneshineOutput(host="192.168.1.120", session=mock_session)
 
 
+# aiohttp 3 warns when bytes are added without a filename, because aiohttp 4 will send them as a plain field
+# rather than a file, and the Tuneshine takes the artwork as a file.
+@pytest.mark.filterwarnings("error::DeprecationWarning")
 async def test_track_with_artwork_posts_multipart(tuneshine, mock_session):
     track = TrackInfo(
         title="Song", artist="Artist", album="Album",
@@ -27,7 +30,8 @@ async def test_track_with_artwork_posts_multipart(tuneshine, mock_session):
 
     mock_session.post.assert_called_once()
     call_kwargs = mock_session.post.call_args[1]
-    assert "data" in call_kwargs
+    parts = [part.headers["Content-Disposition"] for part, _, _ in call_kwargs["data"]()]
+    assert parts == ['form-data; name="image"; filename="image"', 'form-data; name="metadata"']
 
 
 async def test_track_without_artwork_posts_json(tuneshine, mock_session):

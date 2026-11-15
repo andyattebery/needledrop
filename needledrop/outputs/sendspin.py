@@ -104,7 +104,9 @@ class SendspinOutput:
             self._config.name,
             [Roles.SOURCE],
             pairing_store=store,
-            device_info=DeviceInfo(product_name="needledrop", software_version=version("needledrop")),
+            device_info=DeviceInfo(
+                product_name="needledrop", manufacturer="needledrop", software_version=version("needledrop")
+            ),
             source_support=ClientHelloSourceSupport(
                 features=ClientHelloSourceFeatures(line_sense=True)
             ),

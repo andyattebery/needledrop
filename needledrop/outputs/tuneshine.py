@@ -66,7 +66,8 @@ class TuneshineOutput:
 
     async def _post_multipart(self, image: bytes, metadata: dict) -> None:
         data = aiohttp.FormData()
-        data.add_field("image", image, content_type="image/webp")
+        # The filename keeps the artwork a file field: aiohttp 4 sends bytes without one as a plain field.
+        data.add_field("image", image, filename="image", content_type="image/webp")
         data.add_field("metadata", json.dumps(metadata))
         try:
             await self._session.post(

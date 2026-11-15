@@ -77,6 +77,9 @@ async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server):
             and "source@v1" in c.active_role_ids
         )
         server_client = server.get_client(output.client_id)
+        # What Music Assistant shows on the device's settings page, "Unknown Manufacturer" without it.
+        device = server_client.info.device_info
+        assert (device.manufacturer, device.product_name) == ("needledrop", "needledrop")
         events = []
         server_client.add_event_listener(lambda _client, event: events.append(event))
 
