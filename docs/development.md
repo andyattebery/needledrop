@@ -37,7 +37,7 @@ A single `aiohttp.ClientSession` is created in `run()` and shared across all out
 
 ```
 needledrop/
-├── __main__.py              CLI entrypoint (argparse, logging setup)
+├── __main__.py              CLI entrypoint (argparse, logging setup, SIGTERM)
 ├── app.py                   Pipeline (run, capture_loop, recognition_loop, recognize, Dispatcher, build_outputs)
 ├── config.py                YAML config loading, typed dataclasses
 ├── models.py                TrackInfo (eq/hash on title+artist), AudioChunk

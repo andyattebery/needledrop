@@ -343,10 +343,12 @@ async def run(config: Config) -> None:
 
     async with aiohttp.ClientSession() as session:
         outputs = build_outputs(config, session)
-        await start_outputs(outputs)
-        logger.info("Started with %d output(s)", len(outputs))
+        # A SIGTERM can come while the outputs start, and each one's stop() copes with a start that didn't finish.
         try:
+            await start_outputs(outputs)
+            logger.info("Started with %d output(s)", len(outputs))
             await run_pipeline(config, recognizer, outputs)
         finally:
             await stop_outputs(outputs)
             await recognizer.close()
+            logger.info("Stopped %d output(s)", len(outputs))

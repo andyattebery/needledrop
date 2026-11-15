@@ -444,6 +444,27 @@ async def test_run_stops_the_outputs_and_closes_the_recognizer_when_cancelled(sa
     assert recognizer.closed
 
 
+async def test_run_stops_the_outputs_when_cancelled_while_they_start(sample_config):
+    # A SIGTERM can come while an output is still starting: Sendspin's mDNS registration takes about a second.
+    starting = asyncio.Event()
+
+    class SlowToStart(Service):
+        async def start(self) -> None:
+            await super().start()
+            starting.set()
+            await asyncio.Event().wait()
+
+    service, recognizer = SlowToStart(), FakeRecognizer()
+    with (
+        patch("needledrop.app.ShazamIORecognizer", return_value=recognizer),
+        patch("needledrop.app.build_outputs", return_value=[service]),
+    ):
+        await cancel_when(run(sample_config), starting)
+
+    assert service.lifecycle == ["start", "stop"]
+    assert recognizer.closed
+
+
 @patch("needledrop.app.RECOGNITION_TIMEOUT_SECONDS", 0.05)
 async def test_recognize_gives_up_on_a_recognition_that_never_answers(sample_config, tmp_path, caplog):
     async def never_answers(path):

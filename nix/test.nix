@@ -97,5 +97,11 @@
     machine.sleep(5)
     machine.fail("journalctl -u needledrop.service | grep -E 'Audio capture failed|Traceback'")
     machine.succeed("systemctl is-active needledrop.service")
+
+    # systemd stops the service with SIGTERM: the outputs stop first, and the recognizer's HTTP session is closed
+    # rather than reported unclosed at exit.
+    machine.succeed("systemctl stop needledrop.service")
+    machine.succeed("journalctl -u needledrop.service | grep -q 'Stopped 4 output(s)'")
+    machine.fail("journalctl -u needledrop.service | grep -E 'Traceback|Unclosed'")
   '';
 }

@@ -191,7 +191,9 @@ in
         StateDirectoryMode = "0700";
         UMask = "0077";
         Restart = "on-failure";
-        RestartSec = 10;
+        # A start takes about 8 s on a Raspberry Pi 4, so a crash leaves the MP3 stream down for about 10 s: inside
+        # Music Assistant's reconnect window for a radio stream, 25 tries 0.5 s apart (read in its code, not tested).
+        RestartSec = 2;
         # The capture feeds OwnTone's pipe and Sendspin live, as the pipe service it replaced did at the same priority.
         Nice = -5;
 
