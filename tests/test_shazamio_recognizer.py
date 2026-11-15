@@ -103,3 +103,14 @@ async def test_missing_images_artwork_is_none(mock_shazam_cls):
     track = await recognizer.recognize(Path("/tmp/test.wav"))
     assert track is not None
     assert track.artwork_url is None
+
+
+@patch("needledrop.recognition.shazamio_recognizer.Shazam")
+async def test_close_closes_the_shazam_client(mock_shazam_cls):
+    # shazamio keeps one HTTP session per client, which aiohttp reports as unclosed at exit unless it's closed.
+    mock_shazam = AsyncMock()
+    mock_shazam_cls.return_value = mock_shazam
+
+    await ShazamIORecognizer().close()
+
+    mock_shazam.close.assert_awaited_once_with()

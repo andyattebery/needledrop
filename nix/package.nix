@@ -7,7 +7,6 @@
   makeWrapper,
   python313,
   alsa-utils,
-  ffmpeg-headless,
   pyproject-nix,
   uv2nix,
   pyproject-build-systems,
@@ -16,7 +15,7 @@
 let
   workspace = uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ../.; };
 
-  # Not python3: shazamio-core 1.1.2's newest wheels are cp313. Keep in step with .python-version and the Dockerfile.
+  # Not python3, which moves with nixpkgs: keep in step with .python-version and the Dockerfile.
   python = python313;
 
   pythonSet = (callPackage pyproject-nix.build.packages { inherit python; }).overrideScope (
@@ -80,7 +79,7 @@ in
 }).overrideAttrs
   (old: {
     nativeBuildInputs = old.nativeBuildInputs ++ [ makeWrapper ];
-    # As in the Docker image: arecord for capture, ffmpeg for pydub's fallback decoder.
+    # As in the Docker image: arecord for capture.
     # Wrap the venv's script itself: argparse names the program after the file Python runs, and wrapProgram renames it.
     postInstall = (old.postInstall or "") + ''
       rm $out/bin/needledrop
@@ -88,7 +87,6 @@ in
         --prefix PATH : ${
           lib.makeBinPath [
             alsa-utils-no-plugins
-            ffmpeg-headless
           ]
         }
     '';

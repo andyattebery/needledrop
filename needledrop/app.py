@@ -349,3 +349,4 @@ async def run(config: Config) -> None:
             await run_pipeline(config, recognizer, outputs)
         finally:
             await stop_outputs(outputs)
+            await recognizer.close()

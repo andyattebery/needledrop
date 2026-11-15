@@ -9,7 +9,7 @@ description = "Audio fingerprinting service for vinyl record identification"
 requires-python = ">=3.12"
 license-files = ["LICENSE"]
 dependencies = [
-    "shazamio",
+    "shazamio>=0.9",
     "pylast",
     "pyyaml",
     "aiohttp",
@@ -26,6 +26,8 @@ needledrop = "needledrop.__main__:main"
 dev = [
     "pytest",
     "pytest-asyncio",
+    # The Sendspin tests run an aiosendspin server in-process, and its roles import numpy. The client doesn't need it.
+    "numpy",
 ]
 # Never installed. Locking uv here lets Dependabot update it, and CI's setup-uv reads its version from uv.lock.
 uv = ["uv"]

@@ -12,6 +12,7 @@ from needledrop.app import (
     build_outputs,
     capture_loop,
     recognize,
+    run,
     run_pipeline,
     safe_call,
     start_outputs,
@@ -403,6 +404,44 @@ async def test_stop_outputs_stops_service_outputs():
     service = Service()
     await stop_outputs([service, Recorder()])
     assert service.lifecycle == ["stop"]
+
+
+class FakeRecognizer:
+    """Stands in for ShazamIORecognizer in run(), whose client would reach Shazam."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+async def cancel_when(coro, ready: asyncio.Event) -> None:
+    """Run ``coro`` until ``ready`` is set, then cancel it, as a SIGTERM does, and wait for it to end."""
+    task = asyncio.create_task(coro)
+    await ready.wait()
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
+async def test_run_stops_the_outputs_and_closes_the_recognizer_when_cancelled(sample_config):
+    service, recognizer = Service(), FakeRecognizer()
+    pipeline_started = asyncio.Event()
+
+    async def pipeline(*args) -> None:
+        pipeline_started.set()
+        await asyncio.Event().wait()
+
+    with (
+        patch("needledrop.app.ShazamIORecognizer", return_value=recognizer),
+        patch("needledrop.app.build_outputs", return_value=[service]),
+        patch("needledrop.app.run_pipeline", pipeline),
+    ):
+        await cancel_when(run(sample_config), pipeline_started)
+
+    assert service.lifecycle == ["start", "stop"]
+    assert recognizer.closed
 
 
 @patch("needledrop.app.RECOGNITION_TIMEOUT_SECONDS", 0.05)

@@ -12,6 +12,10 @@ class ShazamIORecognizer:
     def __init__(self) -> None:
         self._shazam = Shazam()
 
+    async def close(self) -> None:
+        """Close the client's HTTP session, which it opens with the first recognition."""
+        await self._shazam.close()
+
     async def recognize(self, wav_path: Path) -> TrackInfo | None:
         result = await self._shazam.recognize(str(wav_path))
         track = result.get("track")

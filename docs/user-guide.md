@@ -227,7 +227,7 @@ At each start the service writes its config to `/run/needledrop` with the values
 - A `needledrop` system user, and `needledrop.service`, which runs as that user with the `audio` group added.
 - `/run/needledrop`, memory-backed like the container's tmpfs, for the samples and the rendered config.
 - `/var/lib/needledrop`, readable by the service alone, for the Sendspin source's key and pairing records.
-- `arecord` and `ffmpeg` on the program's `PATH`, as in the container. `arecord` comes without ALSA's external plugins; `hw`, `dsnoop` and the other built-in device types work.
+- `arecord` on the program's `PATH`, as in the container. It comes without ALSA's external plugins; `hw`, `dsnoop` and the other built-in device types work.
 - systemd sandboxing, which still leaves `/dev/snd` reachable and the host's IPC namespace shared, so a `dsnoop` device works.
   With the Sendspin source enabled, it also allows netlink sockets, which mDNS needs to list the network interfaces.
 

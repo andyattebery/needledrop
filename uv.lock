@@ -7,15 +7,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "aiofiles"
-version = "23.2.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/af/41/cfed10bc64d774f497a86e5ede9248e1d062db675504b41c320954d99641/aiofiles-23.2.1.tar.gz", hash = "sha256:84ec2218d8419404abcb9f0c02df3f34c6e0a68ed41072acfb1cef5cbc29051a", size = 32072, upload-time = "2023-08-09T15:23:11.564Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/19/5af6804c4cc0fed83f47bff6e413a98a36618e7d40185cd36e69737f3b0e/aiofiles-23.2.1-py3-none-any.whl", hash = "sha256:19297512c647d4b27a2cf7c34caa7e405c0d60b5560618a29a9fe027b18b0107", size = 15727, upload-time = "2023-08-09T15:23:09.774Z" },
-]
-
-[[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -466,14 +457,6 @@ wheels = [
 ]
 
 [[package]]
-name = "dataclass-factory"
-version = "2.16"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/66/50b9f5d8a0e9fbe5469c5b8a7f198511fff9959347fc2443531d651b21d7/dataclass_factory-2.16-py3-none-any.whl", hash = "sha256:9d01e73d40b8f74051df822f21d8dc8bbf2754b11670cd1c477357e8b21323ed", size = 29693, upload-time = "2022-07-20T14:21:06.678Z" },
-]
-
-[[package]]
 name = "frozenlist"
 version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -866,6 +849,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "numpy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
 ]
@@ -882,11 +866,12 @@ requires-dist = [
     { name = "pillow" },
     { name = "pylast" },
     { name = "pyyaml" },
-    { name = "shazamio" },
+    { name = "shazamio", specifier = ">=0.9" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "numpy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
 ]
@@ -1361,15 +1346,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pydub"
-version = "0.25.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/fe/9a/e6bca0eed82db26562c73b5076539a4a08d3cffd19c3cc5913a3e61145fd/pydub-0.25.1.tar.gz", hash = "sha256:980a33ce9949cab2a569606b65674d748ecbca4f0796887fd6f46173a7b0d30f", size = 38326, upload-time = "2021-03-10T02:09:54.659Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a6/53/d78dc063216e62fc55f6b2eebb447f6a4b0a59f55c8406376f76bf959b08/pydub-0.25.1-py2.py3-none-any.whl", hash = "sha256:65617e33033874b59d87db603aa1ed450633288aefead953b30bded59cb599a6", size = 32327, upload-time = "2021-03-10T02:09:53.503Z" },
-]
-
-[[package]]
 name = "pygments"
 version = "2.21.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1467,38 +1443,33 @@ wheels = [
 
 [[package]]
 name = "shazamio"
-version = "0.8.1"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "aiofiles" },
     { name = "aiohttp" },
     { name = "aiohttp-retry" },
-    { name = "anyio" },
-    { name = "dataclass-factory" },
-    { name = "numpy" },
     { name = "pydantic" },
-    { name = "pydub" },
     { name = "shazamio-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/66/31ecae67c373421db10f250a83d80653d6908f7d95080c46816102bd1fda/shazamio-0.8.1.tar.gz", hash = "sha256:5d60222735ccda4d792fd7dfe3faafaa65d15fa15b6a63de87115fb1a155b5fc", size = 26827, upload-time = "2025-06-11T09:39:15.092Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/d3/31e907550cee66722cac4eccfe8edb38d17a3a85d524e8c048ea455ff8cd/shazamio-0.9.0.tar.gz", hash = "sha256:a6c22f2b954860374baed0faeadf1c98270482ae572321ba247587d20d30d976", size = 24175, upload-time = "2026-10-26T01:08:39.114Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/b6/d7881361b565bc4736916532fcaf58e91eae8db338b2869b50636fbd8602/shazamio-0.8.1-py3-none-any.whl", hash = "sha256:ac4823dc9a8abd0b57455a3b29340c1fc090286bab0d8cc06eb862d7626691d0", size = 36266, upload-time = "2025-06-11T09:39:13.809Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/fb/27267417f849f87f0013f9f154fb43a75d55a19eac025b74efef0a08e96a/shazamio-0.9.0-py3-none-any.whl", hash = "sha256:41ef42a74cd100ffdf498f48a74e702fe362ec1df3071e14b20f237dd6e82654", size = 26451, upload-time = "2026-10-26T01:08:37.789Z" },
 ]
 
 [[package]]
 name = "shazamio-core"
-version = "1.1.2"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a4/96/973f87fbb5d9b1384b0495475af28a688f7ea353ac137ea9fa03fd3f2f56/shazamio_core-1.1.2.tar.gz", hash = "sha256:e26e6b967286eca82e3fb90a20695d5e13f163e30c57e2543fe2ca98ec6dfa51", size = 36815, upload-time = "2025-02-04T03:08:42.713Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/6a/32ee3fd095df7bb03419657b064d50e9053b95dc05cf04ca64dcdef5e27c/shazamio_core-2.0.0.tar.gz", hash = "sha256:9849276a3a4795683e29218cd8aac14acdcc8bae66df13304b8ce5d7b9077a12", size = 1517584, upload-time = "2026-10-11T15:00:14.434Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a8/d2/8b33c1cd90c83dda7c0bf1011d18c34b34eaafb89a5c96a508cb79200f0e/shazamio_core-1.1.2-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:05e4b9e810c135467f89ac490b98d7dbe81e944604dd4c2efdae244414428f3d", size = 978188, upload-time = "2025-02-04T03:08:03.53Z" },
-    { url = "https://files.pythonhosted.org/packages/7c/56/5ee02044550d30744668edf1a96e1699124f7c3dbe93fadf422708ba9f07/shazamio_core-1.1.2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:2d85467441d71d690a998528fdda9113edd08a962e79c591a5e3842ec90f1865", size = 948140, upload-time = "2025-02-04T03:08:07.454Z" },
-    { url = "https://files.pythonhosted.org/packages/e0/62/be1a42af48d3d61ca5c9dab06c7b4aba6f49f34aea149e6e2cc8b6382d05/shazamio_core-1.1.2-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:87878fd8b432fcf79859d7edbd9e16f52c599f7e76bba06e2909c8a07e47b15f", size = 1490345, upload-time = "2025-02-04T03:08:09.757Z" },
-    { url = "https://files.pythonhosted.org/packages/fa/b1/c0e2e3b0d25c458f360922e9222cea5febbae06e550870f87e39282f6248/shazamio_core-1.1.2-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:a900b9147d294137c07525d05051ccc7b02910838a4bc28ef804b60b42356383", size = 1525380, upload-time = "2025-02-04T03:08:12.179Z" },
-    { url = "https://files.pythonhosted.org/packages/df/ee/04a30c112261ae54ffea99b55e7039c2c26e2fa08934209ac7853fb544a9/shazamio_core-1.1.2-cp312-cp312-win32.whl", hash = "sha256:c1af715d173ecf2e592b8fbaf4906dfe3b54e6f2237d2de776a87eef1601523f", size = 781930, upload-time = "2025-02-04T03:08:15.985Z" },
-    { url = "https://files.pythonhosted.org/packages/8b/80/1623a733760244b04fd90574210a3991368eaf78bc2de94f564f5c1668fd/shazamio_core-1.1.2-cp312-cp312-win_amd64.whl", hash = "sha256:74474df5c5e1429f60d162482a4b6d3a255d60c9ceaed47370fe9369e0818347", size = 817812, upload-time = "2025-02-04T03:08:18.364Z" },
-    { url = "https://files.pythonhosted.org/packages/62/ce/e8c70b088d82e2d7a294221eb297ae3ba94cd1a98f8c1a3d90f40c623b92/shazamio_core-1.1.2-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:78e37b1cca701296f842f9069a05c71ae970dbebe28f9650469126912e77d5e7", size = 1490344, upload-time = "2025-02-04T03:08:20.164Z" },
-    { url = "https://files.pythonhosted.org/packages/9a/6d/05c3c5dab6d7f33720a0d2fcc5ac6b9fdedc30628ad7cbcb728251e92edb/shazamio_core-1.1.2-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:da3a5ebaae69da6d898be42a39919049ee99825ec49bfb29ca35b9c3af5ab36d", size = 1525381, upload-time = "2025-02-04T03:08:23.905Z" },
+    { url = "https://files.pythonhosted.org/packages/59/67/f9256e37808e6ae61fa8f037bef97464ec4188f7be888527fb6e482d3177/shazamio_core-2.0.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:dd20b534563a12fc3f6e1f38fd91b2edc3941f583295c60f806fb0ff26ba55cb", size = 1759831, upload-time = "2026-10-11T15:00:00.942Z" },
+    { url = "https://files.pythonhosted.org/packages/92/34/9728e3df03d7eeedd049af88244a05a9c6fc96b726ca5fb270d226c1e034/shazamio_core-2.0.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:024a3d63cae76757c6d52bd9b25e6fc81a1cdbbf9cad53c2a8d7e5c3c913e93d", size = 1606083, upload-time = "2026-10-11T15:00:02.61Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/f3/5f3474e9218d98bbb152aa1742de877e16dea404387a09e8bf211ec91c15/shazamio_core-2.0.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:b5fab1063d47bd13048aa316728e593ec2bb074a0ec2c05a56473556ddf9a962", size = 1687582, upload-time = "2026-10-11T15:00:04.133Z" },
+    { url = "https://files.pythonhosted.org/packages/13/a1/9b4fe5c0a7a03565b4dcc9a7659c7877786ab395010342ff89671693ed60/shazamio_core-2.0.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:66b4897a58c0c82b087acc7c8117f3ce8a30a89c8e17103f8ff35c45af11bb48", size = 1890604, upload-time = "2026-10-11T15:00:05.542Z" },
+    { url = "https://files.pythonhosted.org/packages/af/74/7ea1cbe7226f06cbd25f9f00c0e5b4b82705f8f6a542cf8a8eca08993321/shazamio_core-2.0.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:d622afea5231e692f1bf12ef5839791c46970222b792a617660e0505e3763fac", size = 1755430, upload-time = "2026-10-11T15:00:06.83Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/c6/e75651fd454eb8b62d69801134f52d224dc40a52faf406a66b9243655c9f/shazamio_core-2.0.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:da6f9780115718baa3d57ea59279237976e73fa60cd0857f0a83bab9e56cf8aa", size = 1966574, upload-time = "2026-10-11T15:00:08.193Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/dd/747e92783181bcf229f79243069466d8e3e6f4927d794aa55bdfc61d0309/shazamio_core-2.0.0-cp310-abi3-win32.whl", hash = "sha256:2ec2f5b1a00c5aac824c36a531e48f8df6bb684462c60414825eb9a06fbee9ee", size = 1489816, upload-time = "2026-10-11T15:00:09.494Z" },
+    { url = "https://files.pythonhosted.org/packages/68/f2/8549445ad5dd1523643f9e26bccfb83408466912889e946641b9b0bce7d9/shazamio_core-2.0.0-cp310-abi3-win_amd64.whl", hash = "sha256:bd1ace4ac7409465eb028e67160d09cf77d49de8f64b70b9aa408c0842dc9eb9", size = 1766719, upload-time = "2026-10-11T15:00:10.799Z" },
 ]
 
 [[package]]
