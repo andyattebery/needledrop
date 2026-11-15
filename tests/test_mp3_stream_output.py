@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import socket
+import struct
 from unittest.mock import patch
 
 import lameenc
@@ -12,6 +13,7 @@ from needledrop.models import AudioChunk, TrackInfo
 from needledrop.outputs.mp3_stream import Mp3StreamOutput, icy_metadata_block, stream_title
 
 SILENCE = AudioChunk(pcm=bytes(3840), captured_at=0.0)  # 20 ms of S16_LE stereo at 48 kHz
+LOUD = AudioChunk(pcm=struct.pack("<2h", 3000, -3000) * 960, captured_at=0.0)
 # At 48 kHz and 320 kbit/s every MPEG-1 Layer III frame is 144 * 320000 / 48000 bytes, with no padding.
 FRAME_BYTES = 960
 MA_2_10 = "Lavf/60.16.100.MusicAssistant"
@@ -121,6 +123,19 @@ async def test_only_the_stream_path_is_served(stream, port):
     await wait_for(lambda: stream.clients == 0)
 
 
+async def test_a_path_without_its_leading_slash_still_serves(port):
+    # Matched as given, `path: turntable.mp3` answered every request with a 404 and said nothing.
+    output = Mp3StreamOutput(Mp3StreamConfig(enabled=True, port=port, path="turntable.mp3"), sample_rate=48000)
+    await output.start()
+    try:
+        reader, writer = await request(port, "GET /turntable.mp3 HTTP/1.1", "Host: pi")
+        status, _ = await response_head(reader)
+        writer.close()
+    finally:
+        await output.stop()
+    assert status == "HTTP/1.1 200 OK"
+
+
 async def test_head_returns_headers_then_closes(stream, port):
     reader, writer = await request(port, "HEAD /turntable.mp3 HTTP/1.1", "Host: pi")
     status, headers = await response_head(reader)
@@ -191,6 +206,37 @@ async def test_encoding_runs_only_while_someone_listens(stream, port):
         async with asyncio.timeout(5):
             assert frames_at_every_frame_boundary(await reader.readexactly(30 * FRAME_BYTES))
         writer.close()
+
+
+async def test_between_records_the_stream_carries_digital_silence(stream, port):
+    # A station started before the needle drops would otherwise play the idle input's hiss and hum.
+    encoded: list[bytes] = []
+
+    class RecordingEncoder:
+        """lameenc's encoder, recording the PCM it's given."""
+
+        def __init__(self):
+            self._encoder = lameenc.Encoder()
+
+        def __getattr__(self, name):
+            return getattr(self._encoder, name)
+
+        def encode(self, pcm):
+            encoded.append(bytes(pcm))
+            return self._encoder.encode(pcm)
+
+    with patch("needledrop.outputs.mp3_stream.Encoder", RecordingEncoder):
+        reader, writer = await request(port, "GET /turntable.mp3 HTTP/1.1", "Host: pi")
+        await response_head(reader)
+        await wait_for(lambda: stream.clients == 1)
+        await stream.on_audio(LOUD)
+        await stream.on_playback_started()
+        await stream.on_audio(LOUD)
+        await stream.on_playback_stopped()
+        await stream.on_audio(LOUD)
+        writer.close()
+
+    assert encoded == [bytes(3840), LOUD.pcm, bytes(3840)]
 
 
 async def test_stop_disconnects_clients(port):

@@ -101,7 +101,7 @@ needledrop captures without a break. Playback starts once there has been 0.1 s o
 |-------|------|---------|-------------|
 | `enabled` | bool | `false` | Enable the MP3 stream |
 | `port` | int | `8000` | Port the stream is served on, on every network interface |
-| `path` | str | `/turntable.mp3` | The stream's path in its URL. Any other path gets a 404 |
+| `path` | str | `/turntable.mp3` | The stream's path in its URL. A missing leading `/` is added. Any other path gets a 404 |
 | `name` | str | `Turntable` | The station's name (`icy-name`), and the title while no track is known |
 | `bitrate` | int | `320` | MP3 bitrate in kbit/s, constant |
 
@@ -314,8 +314,8 @@ as VLC, a browser, a phone's radio app or Music Assistant.
   so it shows the title, artist, album and art. needledrop tells it from other players by its User-Agent.
 - **The audio** is MP3 at a constant `bitrate`, at `audio.sample_rate`. That has to be a rate MP3 carries: 32000, 44100
   or 48000 Hz, or one of the lower rates from 8000 to 24000 Hz, which take at most 160 kbit/s. needledrop won't start
-  with any other. Capture never stops, so between records the stream carries the turntable's silence and players stay
-  connected.
+  with any other. Between records the stream carries digital silence, so players stay connected without playing the
+  idle input's hiss and hum. That includes the first 0.1 s of each record, which comes before needledrop hears it start.
 - **Only while someone listens.** needledrop encodes only while a player is connected.
 - **Slow players.** A player more than 512 KiB behind, about 13 s at 320 kbit/s, is disconnected, as Icecast does.
 - **No authentication.** Anyone who can reach the port can listen, so serve it only on a network you trust.

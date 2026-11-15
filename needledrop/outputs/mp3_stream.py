@@ -123,7 +123,8 @@ class Mp3StreamOutput:
 
     ICY metadata carries the recognized track's title and art to players that ask for it. The server is built in, as
     OwnTone's and MPD's are; docs/development.md compares how it answers with Icecast, MPD, OwnTone and Liquidsoap.
-    Encoding runs only while someone listens, and between records the stream carries the turntable's silence.
+    Encoding runs only while someone listens. Between records the stream carries digital silence, so players stay
+    connected without playing the idle input's hiss and hum.
     """
 
     def __init__(self, config: Mp3StreamConfig, sample_rate: int) -> None:
@@ -131,10 +132,13 @@ class Mp3StreamOutput:
             rates = ", ".join(str(rate) for rate in sorted(MP3_RATES))
             raise ValueError(f"mp3_stream can't stream {sample_rate} Hz audio; MP3 carries {rates} Hz")
         self._config = config
+        # `turntable.mp3` can only mean /turntable.mp3, and as given it would match no request.
+        self._path = config.path if config.path.startswith("/") else f"/{config.path}"
         self._sample_rate = sample_rate
         self._server: asyncio.Server | None = None
         self._listeners: list[_Listener] = []
         self._encoder: Encoder | None = None
+        self._playing = False
         self._versions = itertools.count()
         self._metadata = self._metadata_for(None)
 
@@ -147,7 +151,7 @@ class Mp3StreamOutput:
         self._server = await asyncio.start_server(
             self._serve, "0.0.0.0", self._config.port, limit=HEADER_LIMIT
         )
-        logger.info("MP3 stream %r is on port %d at %s", self._config.name, self._config.port, self._config.path)
+        logger.info("MP3 stream %r is on port %d at %s", self._config.name, self._config.port, self._path)
 
     async def stop(self) -> None:
         # Not waiting for the server to finish closing: a connection accepted as it closes can hang that wait.
@@ -161,15 +165,17 @@ class Mp3StreamOutput:
         self._metadata = self._metadata_for(track)
 
     async def on_playback_started(self) -> None:
+        self._playing = True
         self._metadata = self._metadata_for(None)
 
     async def on_playback_stopped(self) -> None:
+        self._playing = False
         self._metadata = self._metadata_for(None)
 
     async def on_audio(self, chunk: AudioChunk) -> None:
         if not self._listeners:
             return
-        mp3 = self._encoder.encode(chunk.pcm)
+        mp3 = self._encoder.encode(chunk.pcm if self._playing else bytes(len(chunk.pcm)))
         if not mp3:
             return
         for listener in self._listeners:
@@ -196,7 +202,7 @@ class Mp3StreamOutput:
             if request is None:
                 return
             method, path, headers = request
-            if path != self._config.path:
+            if path != self._path:
                 writer.write(_refusal("404 Not Found"))
             elif method not in ("GET", "HEAD"):
                 writer.write(_refusal("405 Method Not Allowed", "Allow: GET, HEAD"))
