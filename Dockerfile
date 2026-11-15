@@ -6,8 +6,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --no-editable
 COPY pyproject.toml uv.lock LICENSE ./
 COPY needledrop ./needledrop
+# uv reuses the project's built wheel until pyproject.toml changes, and the cache mount outlives builds, so without
+# --reinstall-package a local build after a source-only change would install the old code. CI starts with no cache.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-editable
+    uv sync --locked --no-editable --reinstall-package needledrop
 
 FROM python:3.13-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \

@@ -287,18 +287,24 @@ async def test_recognition_waits_for_a_full_window_then_repeats_every_interval(s
     sample_config.audio.sample_duration_seconds = 0.2
     sample_config.recognition.interval_seconds = 0.1
     sample_config.recognition.min_track_change_seconds = 0
+    # When the loop starts each recognition: that's what it spaces. The recognizer's own call comes after the
+    # sample is written, so a stall there, as CI once had, would shorten a measured gap.
     times: list[float] = []
 
-    async def recognize_sample(path):
+    def recognize_spy(*args):
         times.append(asyncio.get_running_loop().time())
-        return None
+        return recognize(*args)
 
-    recognizer = AsyncMock()
-    recognizer.recognize.side_effect = recognize_sample
     output = Recorder()
-    with patch("needledrop.app.SAMPLE_PATH", tmp_path / "sample.wav"):
+    with (
+        patch("needledrop.app.SAMPLE_PATH", tmp_path / "sample.wav"),
+        patch("needledrop.app.recognize", recognize_spy),
+    ):
         await run_until(
-            run_pipeline(sample_config, recognizer, [output], capture=capture_sequence(idle([LOUD] * 5))),
+            run_pipeline(
+                sample_config, recognizer_returning(None, None, None), [output],
+                capture=capture_sequence(idle([LOUD] * 5)),
+            ),
             lambda: len(times) >= 3,
         )
     assert times[0] - output.times["started"] >= 0.2 - 0.02

@@ -60,6 +60,13 @@
         {
           package = self.packages.${system}.default;
           inherit (self.packages.${system}.default.passthru.tests) pytest;
+          # argparse names the program after the script Python runs. wrapProgram would rename that script to
+          # .needledrop-wrapped, which is why nix/package.nix wraps the venv's script instead.
+          help-name = nixpkgs.legacyPackages.${system}.runCommand "needledrop-help-name" { } ''
+            ${lib.getExe self.packages.${system}.default} --help > help
+            grep -q '^usage: needledrop ' help || { cat help; exit 1; }
+            touch $out
+          '';
         }
         # The VM test needs KVM, which GitHub's arm64 runners don't have.
         // lib.optionalAttrs (system == "x86_64-linux") {
