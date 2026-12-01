@@ -2,7 +2,7 @@
   description = "needledrop: identifies the record playing on an ALSA input and reports it";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     pyproject-nix = {
       url = "github:pyproject-nix/pyproject.nix";
