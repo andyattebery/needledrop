@@ -362,11 +362,27 @@ async def test_recognize_dispatches_a_repeat_after_min_track_change(sample_confi
     assert len(posts.posts) == 1
 
 
-async def test_recognize_ignores_no_match(sample_config, tmp_path):
+async def test_recognize_logs_no_match_and_dispatches_nothing(sample_config, tmp_path, caplog):
     posts, state = Posts(), LoopState()
-    await recognize(sample_config, recognizer_returning(None), posts, RecentAudio(960), state,
-                    state.generation, sample_path=tmp_path / "s.wav")
+    with caplog.at_level(logging.INFO):
+        await recognize(sample_config, recognizer_returning(None), posts, RecentAudio(960), state,
+                        state.generation, sample_path=tmp_path / "s.wav")
     assert posts.posts == []
+    assert caplog.messages == ["Recognition found no match"]
+
+
+async def test_recognize_does_not_log_no_match_after_playback_changed(sample_config, tmp_path, caplog):
+    posts, state = Posts(), LoopState()
+
+    async def stopped_meanwhile(path):
+        state.generation += 1
+
+    recognizer = AsyncMock()
+    recognizer.recognize.side_effect = stopped_meanwhile
+    with caplog.at_level(logging.INFO):
+        await recognize(sample_config, recognizer, posts, RecentAudio(960), state, state.generation,
+                        sample_path=tmp_path / "s.wav")
+    assert caplog.messages == []
 
 
 async def test_recognize_logs_a_shazam_failure_without_raising(sample_config, tmp_path, caplog):

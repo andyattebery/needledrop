@@ -246,7 +246,10 @@ async def recognize(
         logger.warning("Recognition failed: %s", e)
         return
 
-    if track is None or state.generation != generation:
+    if state.generation != generation:
+        return
+    if track is None:
+        logger.info("Recognition found no match")
         return
 
     last = state.last_track
