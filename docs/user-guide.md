@@ -281,8 +281,8 @@ The metadata pipe's name has to be the audio pipe's name with `.metadata` append
 ## Sendspin (Music Assistant)
 
 The Sendspin output makes needledrop a [Sendspin](https://www.sendspin-audio.com/) source. [Music
-Assistant](https://www.music-assistant.io/) 2.10 or later, with its Sendspin and Sendspin Source providers enabled, lists
-it under Live Inputs by its `name`. Play it on any player or group from there.
+Assistant](https://www.music-assistant.io/) 2.11 or later, with its Sendspin provider enabled, lists it under Live Inputs
+by its `name`. Play it on any player or group from there.
 
 - **Discovery.** needledrop advertises itself over mDNS and listens on `port`, and Music Assistant connects to it. The
   host's firewall has to let both in.

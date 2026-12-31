@@ -9,9 +9,8 @@ from pathlib import Path
 
 from aiohttp import web
 from aiosendspin.client import ClientListener, PairingSupport, SendspinClient, SourceCapture
-from aiosendspin.models.core import DeviceInfo, ServerCommandPayload
+from aiosendspin.models.core import DeviceInfo, GroupUpdatePayload, ServerCommandPayload
 from aiosendspin.models.player import SupportedAudioFormat
-from aiosendspin.models.source import ClientHelloSourceFeatures, ClientHelloSourceSupport
 from aiosendspin.models.types import AudioCodec, Roles, SignalState
 from aiosendspin.noise import FileClientPairingStore, Identity, b64url_decode, b64url_encode
 
@@ -23,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 IDENTITY_FILE = "sendspin-identity.json"
 PAIRING_FILE = "sendspin-pairing.json"
-SIGNAL_SYNC_SECONDS = 1.0
 
 
 def load_identity(path: Path) -> Identity:
@@ -45,15 +43,6 @@ def load_identity(path: Path) -> Identity:
     with os.fdopen(fd, "w") as f:
         json.dump({"private_key": b64url_encode(identity.private_bytes)}, f)
     return identity
-
-
-def _admitted_connection(client: SendspinClient):
-    """The connection the client is using, or None.
-
-    aiosendspin reports a source's signal only through the connection, which it keeps private. This is
-    the one place that reaches for it; pyproject.toml bounds aiosendspin to 10.x for it.
-    """
-    return client._admitted_connection  # noqa: SLF001
 
 
 class SendspinOutput:
@@ -79,12 +68,11 @@ class SendspinOutput:
             bit_depth=SAMPLE_WIDTH * 8,
         )
         self._advertise_mdns = advertise_mdns
-        self._signal = SignalState.ABSENT
         self._client: SendspinClient | None = None
         self._listener: ClientListener | None = None
         self._capture: SourceCapture | None = None
-        # The connection and signal last reported, so each connection hears each change once.
-        self._reported: tuple[object, SignalState] | None = None
+        # The server whose connection was logged, so its later group updates don't log it again.
+        self._server_id: str | None = None
         self._tasks: set[asyncio.Task] = set()
         self.client_id: str | None = None
 
@@ -107,13 +95,11 @@ class SendspinOutput:
             device_info=DeviceInfo(
                 product_name="needledrop", manufacturer="needledrop", software_version=version("needledrop")
             ),
-            source_support=ClientHelloSourceSupport(
-                features=ClientHelloSourceFeatures(line_sense=True)
-            ),
             pairing_support=PairingSupport(pairing_code_display=self._show_pairing_code),
         )
         client.add_server_command_listener(self._on_server_command)
         client.add_disconnect_listener(self._on_disconnect)
+        client.add_group_update_listener(self._on_group_update)
         # Ready before the listener starts: a server that knows this device can connect while the
         # mDNS registration inside start() is still under way.
         self._client, self.client_id = client, identity.peer_id
@@ -127,7 +113,6 @@ class SendspinOutput:
         await listener.start()
 
         self._listener = listener
-        self._spawn(self._sync_signal_forever())
         logger.info(
             "Sendspin source %r is waiting for a server on port %d (client ID %s)",
             self._config.name,
@@ -148,12 +133,10 @@ class SendspinOutput:
         pass
 
     async def on_playback_started(self) -> None:
-        self._signal = SignalState.PRESENT
-        await self._sync_signal()
+        await self._report_signal(SignalState.PRESENT)
 
     async def on_playback_stopped(self) -> None:
-        self._signal = SignalState.ABSENT
-        await self._sync_signal()
+        await self._report_signal(SignalState.ABSENT)
 
     async def on_audio(self, chunk: AudioChunk) -> None:
         capture, client = self._capture, self._client
@@ -185,7 +168,15 @@ class SendspinOutput:
 
     def _on_disconnect(self) -> None:
         self._capture = None
-        self._reported = None
+        self._server_id = None
+
+    def _on_group_update(self, _payload: GroupUpdatePayload) -> None:
+        # A server sends the first one as soon as it has accepted the connection.
+        server = self._client.server_info
+        if server is None or server.server_id == self._server_id:
+            return
+        self._server_id = server.server_id
+        logger.info("Connected to Sendspin server %s", server.name)
 
     async def _begin_stream(self) -> None:
         client = self._client
@@ -199,30 +190,14 @@ class SendspinOutput:
         server = client.server_info.name if client.server_info else "the server"
         logger.info("Streaming the turntable to %s", server)
 
-    async def _sync_signal(self) -> None:
-        client = self._client
-        if client is None:
-            return
-        connection = _admitted_connection(client)
-        if connection is None or not connection.connected:
-            return
-        signal = self._signal
-        if self._reported == (connection, signal):
+    async def _report_signal(self, signal: SignalState) -> None:
+        if self._client is None:
             return
         try:
-            await connection.send_source_signal(signal)
-        except RuntimeError:
-            # The source role isn't active yet, as while the server awaits approval. Retried.
-            return
-        if self._reported is None or self._reported[0] is not connection:
-            server = client.server_info.name if client.server_info else "a server"
-            logger.info("Connected to Sendspin server %s", server)
-        self._reported = (connection, signal)
-
-    async def _sync_signal_forever(self) -> None:
-        while True:
-            await self._sync_signal()
-            await asyncio.sleep(SIGNAL_SYNC_SECONDS)
+            await self._client.set_source_signal(signal)
+        except (OSError, RuntimeError):
+            # The connection dropped meanwhile. The client keeps the signal for the next one.
+            pass
 
     async def _show_pairing_code(self, pairing_code: str | None, *, grouped: str | None) -> None:
         if grouped is not None:

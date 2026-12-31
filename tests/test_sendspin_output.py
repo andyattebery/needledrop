@@ -55,12 +55,15 @@ async def server():
         identity=Identity.generate(),
         server_name="test-server",
         pairing_store=InMemoryServerPairingStore(),
+        # Rejects a client for what Music Assistant only logs as non-compliant.
+        allow_noncompliant_clients=False,
     )
     yield server
     await server.close()
 
 
-async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server):
+async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server, caplog):
+    caplog.set_level(logging.INFO)
     port = free_port()
     output = SendspinOutput(
         SendspinConfig(enabled=True, name="Turntable", port=port, state_dir=str(tmp_path)),
@@ -70,7 +73,7 @@ async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server):
     await output.start()
     try:
         assert (tmp_path / IDENTITY_FILE).exists()
-        await server.trust_unpaired(output.client_id, approved_roles={"source"})
+        await server.approve_unpaired(output.client_id, approved_roles={"source"})
         server.connect_to_client(f"ws://127.0.0.1:{port}/sendspin")
         await wait_for(
             lambda: (c := server.get_client(output.client_id)) is not None
@@ -90,6 +93,9 @@ async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server):
                 for e in events
             )
         )
+
+        # Another group update on the same connection, which isn't logged as a new one below.
+        server_client.group.set_group_name("Living Room")
 
         server_client.role("source@v1").request_start()
         await wait_for(lambda: any(isinstance(e, SourceStreamStartedEvent) for e in events))
@@ -117,44 +123,58 @@ async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server):
                 e.signal for e in events if isinstance(e, SourceSignalChangedEvent)
             ][-1] is SignalState.ABSENT
         )
+        assert caplog.messages.count("Connected to Sendspin server test-server") == 1
     finally:
         await output.stop()
 
 
-async def test_a_signal_change_during_a_report_is_reported_next(tmp_path):
-    release = asyncio.Event()
-    sent = []
+async def test_a_reconnection_is_logged_again(tmp_path, server, caplog):
+    caplog.set_level(logging.INFO)
+    port = free_port()
+    output = SendspinOutput(
+        SendspinConfig(enabled=True, name="Turntable", port=port, state_dir=str(tmp_path)),
+        sample_rate=48000,
+        advertise_mdns=False,
+    )
+    connected = "Connected to Sendspin server test-server"
+    await output.start()
+    try:
+        server.connect_to_client(f"ws://127.0.0.1:{port}/sendspin")
+        await wait_for(lambda: caplog.messages.count(connected) == 1)
+        await server.get_client(output.client_id).connection.disconnect()  # the server dials again
+        await wait_for(lambda: caplog.messages.count(connected) == 2)
+    finally:
+        await output.stop()
 
-    class Connection:
-        connected = True
 
-        async def send_source_signal(self, signal):
-            sent.append(signal)
-            if len(sent) == 1:
-                await release.wait()
-
-    class Client:
-        _admitted_connection = Connection()
-        server_info = None
-
-    output = SendspinOutput(SendspinConfig(state_dir=str(tmp_path)), sample_rate=48000)
-    output._client = Client()
-    first = asyncio.create_task(output._sync_signal())  # reports ABSENT and waits on the server
-    await asyncio.sleep(0)
-    output._signal = SignalState.PRESENT  # changes before that report completes
-    release.set()
-    await first
-    await output._sync_signal()
-    assert sent == [SignalState.ABSENT, SignalState.PRESENT]
+async def test_a_server_connecting_mid_record_hears_present_first(tmp_path, server):
+    port = free_port()
+    output = SendspinOutput(
+        SendspinConfig(enabled=True, name="Turntable", port=port, state_dir=str(tmp_path)),
+        sample_rate=48000,
+        advertise_mdns=False,
+    )
+    await output.start()
+    try:
+        await output.on_playback_started()
+        await server.approve_unpaired(output.client_id, approved_roles={"source"})
+        signals = []
+        server.get_or_create_client(output.client_id).add_event_listener(
+            lambda _client, event: (
+                signals.append(event.signal) if isinstance(event, SourceSignalChangedEvent) else None
+            )
+        )
+        server.connect_to_client(f"ws://127.0.0.1:{port}/sendspin")
+        await wait_for(lambda: SignalState.PRESENT in signals)
+        assert signals == [SignalState.PRESENT]
+    finally:
+        await output.stop()
 
 
 async def test_a_server_connecting_while_the_listener_starts_reaches_the_client(tmp_path, caplog):
     attached = []
 
     class Client:
-        _admitted_connection = None
-        server_info = None
-
         def __init__(self, *args, **kwargs):
             pass
 
@@ -162,6 +182,9 @@ async def test_a_server_connecting_while_the_listener_starts_reaches_the_client(
             pass
 
         def add_disconnect_listener(self, callback):
+            pass
+
+        def add_group_update_listener(self, callback):
             pass
 
         async def attach_websocket(self, ws):

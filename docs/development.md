@@ -72,9 +72,9 @@ needledrop/
 - **tmpfs for WAV** — samples are written to `/run/needledrop/sample.wav` (tmpfs) to avoid SD card wear on the Raspberry Pi.
 - **Protocol-based outputs** — output handlers implement the protocols in `outputs/base.py` structurally (Python
   `Protocol`), not by inheritance. See [Adding a new output handler](#adding-a-new-output-handler).
-- **Sendspin's signal goes through a private attribute** — aiosendspin reports a source's signal only on the connection
-  object, which `SendspinClient` keeps private. `_admitted_connection()` in `outputs/sendspin.py` is the one place that
-  reaches for it, and `pyproject.toml` bounds aiosendspin to 10.x. Check it on every major upgrade.
+- **aiosendspin is bounded to one major version** — its major releases change the client API, and 11 to 14 came within
+  three weeks. After raising the bound in `pyproject.toml`, run the Sendspin tests: their server rejects a client that
+  breaks the current spec, which Music Assistant only logs.
 - **Sendspin sends PCM** — every server accepts it, and it needs no PyAV. FLAC would need the `aiosendspin[source]`
   extra.
 - **The MP3 stream's server is built in** — as OwnTone's `/stream.mp3` and MPD's `httpd` output are, rather than

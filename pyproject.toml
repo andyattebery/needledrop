@@ -15,7 +15,7 @@ dependencies = [
     "aiohttp",
     "pillow",
     "audioop-lts; python_version >= '3.13'",
-    "aiosendspin>=10.2,<11",
+    "aiosendspin>=14.0.2,<15",
     "lameenc>=1.9",
 ]
 
