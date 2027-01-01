@@ -76,6 +76,10 @@ needledrop/
   rather than every speed on the same sample. Three requests a minute went on for 11 minutes without trouble, but 18
   requests, three at a time, made Shazam refuse everything from that address for minutes. The speed is only the sample
   rate in the WAV's header, which Shazam's fingerprinting follows.
+- **Backing off when Shazam refuses** — a refused request isn't repeated, and each refusal in a row doubles the wait, up
+  to two minutes. shazamio's own client repeats it about ten times a minute, and on the Pi that went on for 11 minutes.
+- **Nothing slow on the event loop** — it reads the capture, and a sound card may buffer only two seconds. Work that can
+  take longer goes on a thread, as the Tuneshine artwork does.
 - **aiosendspin is bounded to one major version** — its major releases change the client API, and 11 to 14 came within
   three weeks. After raising the bound in `pyproject.toml`, run the Sendspin tests: their server rejects a client that
   breaks the current spec, which Music Assistant only logs.
@@ -134,8 +138,8 @@ localhost sockets, checking the bytes on the wire. No hardware or network access
 `uv.lock` pins every dependency, and it is the only place versions are pinned. The Docker image, the CI `test` job and the Nix package (through uv2nix) all install from it, so all three run the same versions. `pyproject.toml` keeps loose requirements.
 
 - After changing dependencies in `pyproject.toml`, run `uv lock` and commit both files. `--locked` makes CI and the Docker build fail if they disagree.
-- Dependabot opens one PR a month for each of `uv.lock`, `flake.lock`, the GitHub Actions versions and the `Dockerfile`'s base images, and each PR runs CI.
-- uv's own version comes from `uv.lock`, where the `uv` dependency group locks it for CI's setup-uv to read, and from the tag of the `Dockerfile`'s builder image. `pyproject.toml` bounds `uv_build` to the same minor version, so uv builds the project with its bundled backend. Dependabot updates all three: the lock and the bound in its uv PR, the image tag in its docker PR.
+- Dependabot opens one PR a month for each of `uv.lock`, the `uv_build` bound, `flake.lock`, the GitHub Actions versions and the `Dockerfile`'s base images, and each PR runs CI.
+- uv's own version comes from `uv.lock`, where the `uv` dependency group locks it for CI's setup-uv to read, and from the tag of the `Dockerfile`'s builder image. `pyproject.toml` bounds `uv_build` to the same minor version, so uv builds the project with its bundled backend. Dependabot updates all three, in a PR each. The bound can't share the lock's PR: `uv_build` has no version in `uv.lock`, and one such package makes Dependabot drop the whole group.
 - Python 3.13 is pinned in `.python-version` (uv, locally and in CI), both of the `Dockerfile`'s base images and `nix/package.nix`. Change them together. Dependabot leaves it alone: it ignores Python minor and major updates and keeps the builder tag's `python3.13` suffix.
 
 ## CI
@@ -165,7 +169,7 @@ The docker job refuses a tag that doesn't match `pyproject.toml`'s version.
   runs (and fails, with no network). It checks the OwnTone pipe gets audio, the Sendspin source listens and advertises,
   and the MP3 stream plays with ICY metadata.
 
-A release needs no change to the flake, which builds this repository's source and reads the version from `pyproject.toml`. Dependabot moves the flake's inputs in `flake.lock`. Moving to a new NixOS release branch is a manual edit of the `nixpkgs` URL in `flake.nix`.
+A release needs no change to the flake, which builds this repository's source and reads the version from `pyproject.toml`. Dependabot moves the flake's inputs in `flake.lock`, and the `nixpkgs` URL in `flake.nix` when a new NixOS release branch appears.
 
 ## Adding a new output handler
 

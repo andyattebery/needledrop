@@ -8,6 +8,9 @@ updates:
     groups:
       python:
         patterns: ["*"]
+        # The build backend has no version in uv.lock, and Dependabot drops the whole group when one member has no
+        # previous version. It gets a PR of its own.
+        exclude-patterns: ["uv-build"]
 
   - package-ecosystem: "nix"
     directory: "/"
