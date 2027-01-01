@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import logging
@@ -10,6 +11,14 @@ from needledrop.models import TrackInfo
 logger = logging.getLogger(__name__)
 
 TIMEOUT = aiohttp.ClientTimeout(total=5)
+
+
+def _to_webp(raw: bytes) -> bytes:
+    img = Image.open(io.BytesIO(raw))
+    img = img.resize((64, 64), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format="WebP")
+    return buf.getvalue()
 
 
 class TuneshineOutput:
@@ -55,11 +64,9 @@ class TuneshineOutput:
             return None
 
         try:
-            img = Image.open(io.BytesIO(raw))
-            img = img.resize((64, 64), Image.LANCZOS)
-            buf = io.BytesIO()
-            img.save(buf, format="WebP")
-            return buf.getvalue()
+            # On a thread, so that the capture is still read meanwhile. The first conversion also loads Pillow's
+            # plugins: 4 s from a Pi's SD card, twice what its sound card buffers.
+            return await asyncio.to_thread(_to_webp, raw)
         except Exception as e:
             logger.warning("Artwork conversion failed: %s", e)
             return None

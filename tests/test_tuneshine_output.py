@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -134,3 +136,30 @@ async def test_on_playback_started_sends_nothing(tuneshine, mock_session):
     await tuneshine.on_playback_started()
     mock_session.post.assert_not_called()
     mock_session.delete.assert_not_called()
+
+
+async def test_a_slow_conversion_does_not_hold_up_the_event_loop(tuneshine, mock_session):
+    """Pillow's first conversion took 4 s on a Pi, loading from its SD card, and the capture overran meanwhile."""
+    track = TrackInfo(title="Song", artist="Artist", artwork_url="https://example.com/art.jpg")
+    longest = 0.0
+
+    async def watch_the_loop():
+        nonlocal longest
+        last = time.monotonic()
+        while True:
+            await asyncio.sleep(0.01)
+            now = time.monotonic()
+            longest, last = max(longest, now - last), now
+
+    def slow_open(_file):
+        time.sleep(0.5)
+        raise OSError("not an image")
+
+    watcher = asyncio.create_task(watch_the_loop())
+    await asyncio.sleep(0.05)
+    with patch("needledrop.outputs.tuneshine.Image.open", slow_open):
+        await tuneshine.on_track_recognized(track)
+    await asyncio.sleep(0.05)
+    watcher.cancel()
+    assert longest < 0.25
+    mock_session.post.assert_called_once()
