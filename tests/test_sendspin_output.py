@@ -115,7 +115,10 @@ async def test_streams_the_turntable_to_a_sendspin_server(tmp_path, server, capl
 
         server_client.role("source@v1").request_stop()
         await wait_for(lambda: any(isinstance(e, SourceStreamEndedEvent) for e in events))
-        await output.on_audio(AudioChunk(pcm=sent[:3840], captured_at=time.monotonic()))
+        # Several frames' worth, since the client only notices the end when it has a whole frame to send.
+        for _ in range(10):
+            await output.on_audio(AudioChunk(pcm=sent[:3840], captured_at=time.monotonic()))
+        assert caplog.messages.count("Sendspin server stopped the stream") == 1
 
         await output.on_playback_stopped()
         await wait_for(

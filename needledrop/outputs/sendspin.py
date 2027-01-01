@@ -146,9 +146,11 @@ class SendspinOutput:
         try:
             await capture.feed(chunk.pcm, client.now_us() - age_us)
         except RuntimeError:
-            # The server stopped the stream, removed the source role, or went away.
+            # The server stopped the stream or removed the source role. Its stop command may never reach
+            # _on_server_command: the end of the playback activity can overtake it and end the stream.
             if self._capture is capture:
                 self._capture = None
+                logger.info("Sendspin server stopped the stream")
 
     async def _on_connection(self, ws: web.WebSocketResponse) -> None:
         try:
