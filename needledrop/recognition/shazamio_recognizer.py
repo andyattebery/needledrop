@@ -2,22 +2,31 @@ import logging
 from pathlib import Path
 
 from shazamio import Shazam
+from shazamio.client import HTTPClient
+from shazamio.exceptions import RateLimited
 
 from needledrop.models import TrackInfo
+from needledrop.recognition.base import RecognitionRefused
 
 logger = logging.getLogger(__name__)
 
 
 class ShazamIORecognizer:
     def __init__(self) -> None:
-        self._shazam = Shazam()
+        # The client Shazam() makes itself repeats a refused request (HTTP 429) for a minute. This one, by default,
+        # repeats only server errors, twice.
+        self._http = HTTPClient()
+        self._shazam = Shazam(http_client=self._http)
 
     async def close(self) -> None:
         """Close the client's HTTP session, which it opens with the first recognition."""
-        await self._shazam.close()
+        await self._http.close()
 
     async def recognize(self, wav_path: Path) -> TrackInfo | None:
-        result = await self._shazam.recognize(str(wav_path))
+        try:
+            result = await self._shazam.recognize(str(wav_path))
+        except RateLimited as e:
+            raise RecognitionRefused("too many requests to Shazam") from e
         track = result.get("track")
         if not track:
             return None

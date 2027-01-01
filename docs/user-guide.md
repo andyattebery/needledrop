@@ -51,6 +51,8 @@ Until something matches, every other attempt assumes the record is playing at th
 33⅓ at 45. So a 45 left at 33⅓ can match on the second attempt, and the log says `Matched at x1.35: a 45 playing at 33⅓`.
 Once a track matches, its speed is kept until the record stops.
 
+If Shazam refuses a request, needledrop logs `Recognition refused` and waits longer before each new try, up to two minutes.
+
 ### outputs.lastfm
 
 | Field | Type | Default | Description |

@@ -28,6 +28,7 @@ from needledrop.outputs.owntone_audio import OwnToneAudioOutput
 from needledrop.outputs.owntone_metadata import OwnToneMetadataOutput
 from needledrop.outputs.sendspin import SendspinOutput
 from needledrop.outputs.tuneshine import TuneshineOutput
+from needledrop.recognition.base import RecognitionRefused
 from needledrop.recognition.shazamio_recognizer import ShazamIORecognizer
 
 logger = logging.getLogger(__name__)
@@ -39,9 +40,10 @@ START_SECONDS = 0.1
 # Audio buffered per audio output before its oldest chunks are dropped.
 AUDIO_QUEUE_SECONDS = 2.0
 CAPTURE_RETRY_SECONDS = 2.0
-# A recognition that hasn't answered by now is abandoned, so the next one can go ahead. shazamio itself
-# retries rate limits and server errors for minutes.
+# A recognition that hasn't answered by now is abandoned, so the next one can go ahead.
 RECOGNITION_TIMEOUT_SECONDS = 60.0
+# The longest wait after a refused recognition. The first refusal waits one interval, and each in a row twice as long.
+MAX_REFUSAL_WAIT_SECONDS = 120.0
 AUDIO_ERROR_LOG_INTERVAL_SECONDS = 60.0
 
 
@@ -76,6 +78,10 @@ class LoopState:
     # The speed that matched since playback started, kept until it stops, and the misses before that.
     speed: RecordSpeed | None = None
     misses: int = 0
+    # Refused recognitions in a row, and the loop time before which the next one waits. Both outlast the record: the
+    # refusals are for this address.
+    refusals: int = 0
+    resume_at: float = 0.0
 
 
 def build_outputs(config: Config, session: aiohttp.ClientSession) -> list[OutputHandler]:
@@ -268,6 +274,13 @@ async def recognize(
         write_wav(path, recent.snapshot(), round(config.audio.sample_rate * speed.factor))
         async with asyncio.timeout(RECOGNITION_TIMEOUT_SECONDS):
             track = await recognizer.recognize(path)
+    except RecognitionRefused as e:
+        interval = config.recognition.interval_seconds
+        wait = max(interval, min(interval * 2**state.refusals, MAX_REFUSAL_WAIT_SECONDS))
+        state.refusals += 1
+        state.resume_at = asyncio.get_running_loop().time() + wait
+        logger.warning("Recognition refused: %s; trying again in %.0f s", e, wait)
+        return
     except TimeoutError:
         logger.warning("Recognition failed: timed out")
         return
@@ -275,6 +288,7 @@ async def recognize(
         logger.warning("Recognition failed: %s", e)
         return
 
+    state.refusals = 0
     if state.generation != generation:
         return
     if track is None:
@@ -319,6 +333,9 @@ async def recognition_loop(
             try:
                 transition = await asyncio.wait_for(transitions.get(), timeout)
             except TimeoutError:
+                if loop.time() < state.resume_at:
+                    due = state.resume_at
+                    continue
                 if task is None or task.done():
                     task = asyncio.create_task(
                         recognize(config, recognizer, dispatcher, recent, state, state.generation)

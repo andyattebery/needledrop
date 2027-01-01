@@ -23,6 +23,7 @@ from needledrop.audio.capture import CaptureError, RecentAudio
 from needledrop.audio.level import PlaybackDetector, Transition
 from needledrop.models import AudioChunk, TrackInfo
 from needledrop.outputs.base import AudioOutput, ServiceOutput
+from needledrop.recognition.base import RecognitionRefused
 
 LOUD = struct.pack("<2h", 3000, -3000) * 960  # one 20 ms chunk at 48 kHz, about -20.8 dBFS
 QUIET = bytes(960 * 4)
@@ -438,6 +439,36 @@ async def test_no_match_names_the_other_speed_it_tried(sample_config, tmp_path, 
         "Recognition found no match",
         "Recognition found no match at x0.74 (a 33⅓ playing at 45)",
     ]
+
+
+async def test_each_refusal_in_a_row_doubles_the_wait_up_to_two_minutes(sample_config, tmp_path, caplog):
+    state, waits = LoopState(), []
+    for answer in [RecognitionRefused("busy")] * 5 + [None, RecognitionRefused("busy")]:
+        await attempts(sample_config, tmp_path, [answer], state)
+        waits.append(round(state.resume_at - asyncio.get_running_loop().time()))
+    assert waits[:5] == [20, 40, 80, 120, 120]
+    assert waits[6] == 20  # an answer, even without a match, starts over
+    assert "Recognition refused: busy; trying again in 40 s" in caplog.text
+
+
+async def test_a_refusal_holds_back_the_next_recognitions(sample_config, tmp_path):
+    sample_config.audio.sample_duration_seconds = 0.05
+    sample_config.recognition.interval_seconds = 0.05
+    times = []
+
+    async def refuse(path):
+        times.append(asyncio.get_running_loop().time())
+        raise RecognitionRefused("busy")
+
+    recognizer = AsyncMock()
+    recognizer.recognize.side_effect = refuse
+    with patch("needledrop.app.SAMPLE_PATH", tmp_path / "sample.wav"):
+        await run_until(
+            run_pipeline(sample_config, recognizer, [Recorder()], capture=capture_sequence(idle([LOUD] * 5))),
+            lambda: len(times) >= 4,
+        )
+    gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+    assert all(gap >= wait for gap, wait in zip(gaps, [0.05, 0.1, 0.2]))
 
 
 async def test_recognize_does_not_log_no_match_after_playback_changed(sample_config, tmp_path, caplog):
