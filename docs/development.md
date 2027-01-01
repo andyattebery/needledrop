@@ -72,6 +72,10 @@ needledrop/
 - **tmpfs for WAV** — samples are written to `/run/needledrop/sample.wav` (tmpfs) to avoid SD card wear on the Raspberry Pi.
 - **Protocol-based outputs** — output handlers implement the protocols in `outputs/base.py` structurally (Python
   `Protocol`), not by inheritance. See [Adding a new output handler](#adding-a-new-output-handler).
+- **One Shazam request an interval** — while nothing matches, each attempt tries one speed (`SPEED_SEARCH` in `app.py`)
+  rather than every speed on the same sample. Three requests a minute went on for 11 minutes without trouble, but 18
+  requests, three at a time, made Shazam refuse everything from that address for minutes. The speed is only the sample
+  rate in the WAV's header, which Shazam's fingerprinting follows.
 - **aiosendspin is bounded to one major version** — its major releases change the client API, and 11 to 14 came within
   three weeks. After raising the bound in `pyproject.toml`, run the Sendspin tests: their server rejects a client that
   breaks the current spec, which Music Assistant only logs.

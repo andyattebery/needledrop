@@ -47,6 +47,10 @@ needledrop captures without a break. Playback starts once there has been 0.1 s o
 | `interval_seconds` | int | *required* | Seconds between recognitions while a record plays. The first comes `sample_duration_seconds` after playback starts |
 | `min_track_change_seconds` | int | *required* | Ignore duplicate track detections within this window |
 
+Until something matches, every other attempt assumes the record is playing at the wrong speed: first a 45 at 33⅓, then a
+33⅓ at 45. So a 45 left at 33⅓ can match on the second attempt, and the log says `Matched at x1.35: a 45 playing at 33⅓`.
+Once a track matches, its speed is kept until the record stops.
+
 ### outputs.lastfm
 
 | Field | Type | Default | Description |

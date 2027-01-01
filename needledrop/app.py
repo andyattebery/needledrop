@@ -45,11 +45,37 @@ RECOGNITION_TIMEOUT_SECONDS = 60.0
 AUDIO_ERROR_LOG_INTERVAL_SECONDS = 60.0
 
 
+@dataclass(frozen=True)
+class RecordSpeed:
+    """How much faster than it is playing the record should be heard, and why."""
+
+    factor: float
+    reason: str = ""
+
+    def __str__(self) -> str:
+        return f"x{self.factor:.2f}"
+
+
+RIGHT_SPEED = RecordSpeed(1.0)
+# The speeds tried in turn while nothing matches. One attempt an interval, rather than all three on each sample: a
+# burst of requests makes Shazam refuse every one for minutes. The right speed gets every other attempt, because a miss
+# there is usually a quiet passage.
+SPEED_SEARCH = (
+    RIGHT_SPEED,
+    RecordSpeed(45 / (100 / 3), "a 45 playing at 33⅓"),
+    RIGHT_SPEED,
+    RecordSpeed((100 / 3) / 45, "a 33⅓ playing at 45"),
+)
+
+
 @dataclass
 class LoopState:
     last_track: TrackInfo | None = field(default=None)
     # Bumped at every playback start and stop, so a recognition that outlives its playback is dropped.
     generation: int = 0
+    # The speed that matched since playback started, kept until it stops, and the misses before that.
+    speed: RecordSpeed | None = None
+    misses: int = 0
 
 
 def build_outputs(config: Config, session: aiohttp.ClientSession) -> list[OutputHandler]:
@@ -181,6 +207,7 @@ def _apply_transition(
     transitions: asyncio.Queue[Transition],
 ) -> None:
     state.generation += 1
+    state.speed, state.misses = None, 0
     if transition is Transition.STARTED:
         dispatcher.post("on_playback_started")
     else:
@@ -235,8 +262,10 @@ async def recognize(
     sample_path: Path | None = None,
 ) -> None:
     path = sample_path or SAMPLE_PATH
+    speed = state.speed or SPEED_SEARCH[state.misses % len(SPEED_SEARCH)]
     try:
-        write_wav(path, recent.snapshot(), config.audio.sample_rate)
+        # A higher rate in the header plays the sample faster, so there's nothing to resample.
+        write_wav(path, recent.snapshot(), round(config.audio.sample_rate * speed.factor))
         async with asyncio.timeout(RECOGNITION_TIMEOUT_SECONDS):
             track = await recognizer.recognize(path)
     except TimeoutError:
@@ -249,8 +278,14 @@ async def recognize(
     if state.generation != generation:
         return
     if track is None:
-        logger.info("Recognition found no match")
+        state.misses += 1
+        tried = "" if speed is RIGHT_SPEED else f" at {speed} ({speed.reason})"
+        logger.info("Recognition found no match%s", tried)
         return
+    if state.speed is None:
+        state.speed = speed
+        if speed is not RIGHT_SPEED:
+            logger.info("Matched at %s: %s", speed, speed.reason)
 
     last = state.last_track
     if (

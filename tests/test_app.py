@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 from needledrop.app import (
     Dispatcher,
     LoopState,
+    _apply_transition,
     build_outputs,
     capture_loop,
     recognize,
@@ -19,7 +20,7 @@ from needledrop.app import (
     stop_outputs,
 )
 from needledrop.audio.capture import CaptureError, RecentAudio
-from needledrop.audio.level import PlaybackDetector
+from needledrop.audio.level import PlaybackDetector, Transition
 from needledrop.models import AudioChunk, TrackInfo
 from needledrop.outputs.base import AudioOutput, ServiceOutput
 
@@ -369,6 +370,74 @@ async def test_recognize_logs_no_match_and_dispatches_nothing(sample_config, tmp
                         state.generation, sample_path=tmp_path / "s.wav")
     assert posts.posts == []
     assert caplog.messages == ["Recognition found no match"]
+
+
+async def attempts(config, tmp_path, results, state=None):
+    """Recognize once per result, returning the state and the sample rate each attempt's WAV claimed."""
+    state, rates, results = state or LoopState(), [], list(results)
+    sample = tmp_path / "s.wav"
+
+    async def answer(path):
+        with wave.open(str(path)) as wav:
+            rates.append(wav.getframerate())
+        result = results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    recognizer = AsyncMock()
+    recognizer.recognize.side_effect = answer
+    for _ in range(len(results)):
+        await recognize(config, recognizer, Posts(), RecentAudio(960), state, state.generation, sample_path=sample)
+    return state, rates
+
+
+AT_45 = 64800  # 48 kHz x 45/33⅓: a 45 played at 33⅓, brought back to its own speed
+AT_33 = 35556  # 48 kHz x 33⅓/45: a 33⅓ played at 45
+
+
+async def test_without_a_match_every_other_attempt_tries_another_speed(sample_config, tmp_path):
+    _, rates = await attempts(sample_config, tmp_path, [None] * 6)
+    assert rates == [48000, AT_45, 48000, AT_33, 48000, AT_45]
+
+
+async def test_a_match_keeps_its_speed_until_playback_changes(sample_config, tmp_path, caplog):
+    track = TrackInfo(title="Song", artist="Artist")
+    with caplog.at_level(logging.INFO):
+        state, rates = await attempts(sample_config, tmp_path, [None, track, None, None, track])
+    assert rates == [48000, AT_45, AT_45, AT_45, AT_45]
+    assert state.last_track is track
+    assert caplog.messages.count("Matched at x1.35: a 45 playing at 33⅓") == 1
+
+    for transition in (Transition.STOPPED, Transition.STARTED):
+        _apply_transition(transition, Posts(), state, asyncio.Queue())
+    _, rates = await attempts(sample_config, tmp_path, [None, None], state)
+    assert rates == [48000, AT_45]
+
+
+async def test_a_match_at_the_right_speed_ends_the_search(sample_config, tmp_path, caplog):
+    with caplog.at_level(logging.INFO):
+        _, rates = await attempts(
+            sample_config, tmp_path, [TrackInfo(title="Song", artist="Artist"), None, None]
+        )
+    assert rates == [48000, 48000, 48000]
+    assert "Matched at" not in caplog.text
+
+
+async def test_a_failed_recognition_does_not_use_up_a_speed(sample_config, tmp_path):
+    _, rates = await attempts(sample_config, tmp_path, [None, OSError("down"), None, None])
+    assert rates == [48000, AT_45, AT_45, 48000]
+
+
+async def test_no_match_names_the_other_speed_it_tried(sample_config, tmp_path, caplog):
+    with caplog.at_level(logging.INFO):
+        await attempts(sample_config, tmp_path, [None] * 4)
+    assert caplog.messages == [
+        "Recognition found no match",
+        "Recognition found no match at x1.35 (a 45 playing at 33⅓)",
+        "Recognition found no match",
+        "Recognition found no match at x0.74 (a 33⅓ playing at 45)",
+    ]
 
 
 async def test_recognize_does_not_log_no_match_after_playback_changed(sample_config, tmp_path, caplog):
