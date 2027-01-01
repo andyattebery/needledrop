@@ -38,7 +38,8 @@ Create a `config.yaml` based on [config.example.yaml](../config.example.yaml). A
 | `silence_hold_seconds` | float | `5.0` | Seconds of silence before playback counts as stopped |
 
 needledrop captures without a break. Playback starts once there has been 0.1 s of sound, and stops after
-`silence_hold_seconds` of silence, so the gap between two tracks doesn't stop it.
+`silence_hold_seconds` of silence, so the gap between two tracks doesn't stop it. It also stops about 15 seconds after a
+side ends with the needle still in the run-out groove, where the rumble is too loud to count as silence.
 
 ### recognition
 

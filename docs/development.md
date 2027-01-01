@@ -19,6 +19,8 @@ arecord (continuous) → 20 ms chunks ─┬─► level → playback detector �
   sound card's clock drift. A Sendspin server reads uneven timestamps as gaps and fills them with silence.
 - **Playback detection**: each chunk's RMS level against `silence_threshold_dbfs`. Playback starts after 0.1 s of sound
   and stops after `silence_hold_seconds` of silence, matching the sox silence filter that used to feed OwnTone's pipe.
+  It also stops in a run-out groove: when under 10% of the last 15 s reaches the threshold with everything below 200 Hz
+  filtered out. The measurements behind those numbers are in `audio/level.py`.
 - **Recognition**: while a record plays, the latest `sample_duration_seconds` are written to `/run/needledrop/sample.wav`
   and `shazamio` identifies them. The first attempt comes once the window has filled, then one every `interval_seconds`.
   A failure, or no answer within 60 s, is logged and the next attempt goes ahead. A result that arrives after playback

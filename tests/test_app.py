@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import math
 import struct
 import wave
 from datetime import datetime, timedelta
@@ -633,6 +634,20 @@ def timed_capture(now: list[float], *runs: list[float]):
         raise CaptureError("arecord exited with status 1: gone")
 
     return capture
+
+
+async def test_a_run_out_groove_ends_playback(sample_config):
+    rumble = [round(3000 * math.sin(2 * math.pi * 12 * i / 48000)) for i in range(24000)]  # 12 Hz, -24 dBFS
+    groove = [struct.pack("<1920h", *(s for s in rumble[i : i + 960] for _ in "LR")) for i in range(0, 24000, 960)]
+    posts = Posts()
+    posts.post_audio = lambda chunk: None
+    detector = PlaybackDetector(threshold_dbfs=-50.0, sample_rate=48000, start_seconds=0.1, stop_seconds=5.0)
+    await run_until(
+        capture_loop(sample_config, capture_sequence(idle([LOUD] * 50 + groove * 40)), detector, RecentAudio(960),
+                     posts, LoopState(), asyncio.Queue()),
+        lambda: len(posts.posts) >= 2,
+    )
+    assert posts.posts == [("on_playback_started",), ("on_playback_stopped",)]
 
 
 async def run_capture_loop(config, capture, now, posts, until):

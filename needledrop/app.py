@@ -17,7 +17,7 @@ from needledrop.audio.capture import (
     capture_stream,
     write_wav,
 )
-from needledrop.audio.level import PlaybackDetector, Transition, chunk_dbfs
+from needledrop.audio.level import PlaybackDetector, RumbleFilter, Transition, chunk_dbfs
 from needledrop.config import Config
 from needledrop.models import AudioChunk, TrackInfo
 from needledrop.outputs.base import AudioOutput, OutputHandler, ServiceOutput
@@ -241,11 +241,12 @@ async def capture_loop(
     while True:
         # Each capture is a new stream, with its own first sample to count from.
         clock = CaptureClock(rate)
+        rumble_filter = RumbleFilter(rate)
         try:
             async for pcm in capture(config.audio, chunk_frames):
                 frames = len(pcm) // FRAME_BYTES
                 captured_at = clock.stamp(frames, now())
-                transition = detector.update(chunk_dbfs(pcm), frames)
+                transition = detector.update(chunk_dbfs(pcm), chunk_dbfs(rumble_filter(pcm)), frames)
                 if transition is not None:
                     _apply_transition(transition, dispatcher, state, transitions)
                 recent.append(pcm)
